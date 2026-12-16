@@ -103,6 +103,39 @@ struct TableWidthsTests {
         #expect(fixed.columnWidth(0) < auto.columnWidth(0))
     }
 
+    @Test func wideAutoTableShrinksToAvailableWidthAndWraps() {
+        let long = "a long cell that cannot fit in a narrow column at all"
+        let rows = [["short", "header"], [long, "x"], ["y", "z"]]
+        let natural = layout(rows)
+        let available: CGFloat = 360
+        let fitted = layout(rows, available: available)
+        #expect(natural.tableRect.maxX > available)
+        #expect(fitted.tableRect.maxX <= available + 1)
+        #expect(fitted.size.width <= available + TableGridLayout.gutter.right + 1)
+        #expect(fitted.columnWidth(0) > fitted.columnWidth(1))
+        #expect(fitted.rowHeight(1) > natural.rowHeight(1))
+        #expect(fitted.rowHeight(2) == natural.rowHeight(2))
+    }
+
+    @Test func narrowAutoTableKeepsItsNaturalWidth() {
+        let rows = [["a", "b"], ["1", "2"]]
+        let natural = layout(rows)
+        let wide = layout(rows, available: 1000)
+        #expect(wide.size == natural.size)
+        #expect(wide.rowHeight(1) == natural.rowHeight(1))
+    }
+
+    @Test func explicitWidthsStillFitAutoColumnsAroundThem() {
+        let long = "a long cell that cannot fit in a narrow column at all"
+        let rows = [["h", "h", "h"], [long, "x", "y"]]
+        let natural = layout(rows)
+        let fitted = layout(rows, widths: [.auto, .points(90), .auto], available: 400)
+        #expect(natural.tableRect.maxX > 400)
+        #expect(fitted.tableRect.maxX <= 400 + 1)
+        #expect(abs(fitted.columnWidth(1) - 90) <= 1)
+        #expect(fitted.rowHeight(1) > natural.rowHeight(1))
+    }
+
     @Test func gutterSurroundsTheTable() {
         let l = layout([["a", "b"], ["1", "2"]])
         #expect(l.tableRect.minY == TableGridLayout.gutter.top)

@@ -31,7 +31,7 @@ struct TableGridLayout {
     /// Top edge of each row's box; `rowCount + 1` entries (row 0 = header).
     let rowTop: [CGFloat]
     /// Height of one line of cell text; rows are at least one line tall and
-    /// grow when a fixed-width column wraps a cell.
+    /// grow when a fixed-width or width-fitted column wraps a cell.
     let lineHeight: CGFloat
     /// The table itself (borders included), inside the marker gutters.
     let tableRect: CGRect
@@ -77,11 +77,35 @@ struct TableGridLayout {
         }
         lineHeight = maxLineHeight
 
-        // Row heights: one line, or more where a fixed column wraps.
+        // Auto columns that don't fit the available width share it; each keeps
+        // its natural width when it fits, and the widest ones wrap their text.
+        var constrained = fixed
+        if availableWidth > 0 {
+            let autoColumns = (0..<columnCount).filter { !fixed[$0] }
+            if !autoColumns.isEmpty {
+                let chrome = CGFloat(columnCount + 1) * b + CGFloat(columnCount) * 2 * h
+                let fixedContent = (0..<columnCount).reduce(CGFloat(0)) { total, i in
+                    total + (fixed[i] ? contentWidths[i] : 0)
+                }
+                let naturalTotal = autoColumns.reduce(CGFloat(0)) { total, i in total + contentWidths[i] }
+                let budget = floor(availableWidth - chrome - fixedContent)
+                let minBudget = CGFloat(autoColumns.count) * Self.minColumnContentWidth
+                if naturalTotal > budget, budget >= minBudget {
+                    let natural = autoColumns.map { contentWidths[$0] }
+                    let fitted = Self.fitWidths(natural, total: budget)
+                    for (index, column) in autoColumns.enumerated() where fitted[index] < contentWidths[column] - 0.5 {
+                        contentWidths[column] = fitted[index]
+                        constrained[column] = true
+                    }
+                }
+            }
+        }
+
+        // Row heights: one line, or more where a constrained column wraps.
         var rowHeights: [CGFloat] = []
         for row in cells {
             var height = lineHeight
-            for (i, cell) in row.enumerated() where i < columnCount && fixed[i] && cell.length > 0 {
+            for (i, cell) in row.enumerated() where i < columnCount && constrained[i] && cell.length > 0 {
                 let wrapped = Self.wrapping(cell).boundingRect(
                     with: CGSize(width: contentWidths[i], height: .greatestFiniteMagnitude),
                     options: [.usesLineFragmentOrigin, .usesFontLeading], context: nil
@@ -102,7 +126,31 @@ struct TableGridLayout {
         size = CGSize(width: tableRect.maxX + Self.gutter.right, height: tableRect.maxY + Self.gutter.bottom)
     }
 
-    /// `cell` set to wrap by words (fixed-width columns).
+    /// Shrinks natural column widths to fit `total`: columns that fit inside an
+    /// equal share keep their natural width, and the rest split what remains.
+    static func fitWidths(_ natural: [CGFloat], total: CGFloat) -> [CGFloat] {
+        var result = natural
+        var remaining = total
+        var pending = Array(natural.indices)
+        while !pending.isEmpty {
+            let share = remaining / CGFloat(pending.count)
+            let fitting = pending.filter { natural[$0] <= share }
+            if fitting.isEmpty {
+                for i in pending {
+                    result[i] = max(Self.minColumnContentWidth, floor(share))
+                }
+                break
+            }
+            for i in fitting {
+                result[i] = natural[i]
+                remaining -= natural[i]
+            }
+            pending.removeAll { natural[$0] <= share }
+        }
+        return result
+    }
+
+    /// `cell` set to wrap by words (fixed-width and width-fitted columns).
     static func wrapping(_ cell: NSAttributedString) -> NSAttributedString {
         let out = NSMutableAttributedString(attributedString: cell)
         let paragraph = NSMutableParagraphStyle()
