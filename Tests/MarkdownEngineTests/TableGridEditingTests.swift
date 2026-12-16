@@ -109,6 +109,29 @@ struct TableGridEditingTests {
         snapshot(h, "grid-after-tab")
     }
 
+    @Test func editingAWrappedCellWrapsInsideItsColumn() async throws {
+        let wide = "Intro\n\n| short | long |\n|---|---|\n| a | " + String(repeating: "a long cell that wraps across lines ", count: 6) + "|\n\nOutro"
+        let h = await makeHarness(wide)
+        defer { h.window.close() }
+        let grid = try #require(h.grid)
+        #expect(grid.info.layout.wrapsColumn(1))
+        grid.beginEditing(row: 1, column: 1)
+        await h.spin()
+        let field = try #require(h.field)
+        let content = grid.info.layout.contentRect(row: 1, column: 1)
+        #expect(!field.usesSingleLineMode)
+        #expect(field.cell?.wraps == true)
+        #expect(field.frame.width <= content.width + 5)
+        #expect(field.frame.maxX <= grid.info.layout.tableRect.maxX + 3)
+        snapshot(h, "grid-wrapped-editing")
+        let firstHeight = field.frame.height
+        await h.type(" and more words that make the cell even taller than before", then: nil)
+        await h.spin()
+        #expect(field.frame.height > firstHeight)
+        await h.type("", then: #selector(NSResponder.insertTab(_:)))
+        #expect(h.box.text.contains("and more words"))
+    }
+
     @Test func tabPastLastCellAddsARow() async throws {
         let h = await makeHarness(doc)
         defer { h.window.close() }

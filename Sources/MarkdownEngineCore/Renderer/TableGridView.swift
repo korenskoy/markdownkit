@@ -88,9 +88,9 @@ final class TableGridView: NSView, NSTextFieldDelegate, NSViewToolTipOwner {
         info.image.draw(in: bounds, from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
         if let cell = editingCell {
             NSColor.controlAccentColor.setStroke()
-            // A field grown past its cell gets the ring around its full width.
+            // A field grown past its cell gets the ring around its full size.
             var box = info.layout.cellRect(row: cell.row, column: cell.column)
-            if let field { box = box.union(CGRect(x: field.frame.minX, y: box.minY, width: field.frame.width, height: box.height)) }
+            if let field { box = box.union(field.frame) }
             let ring = NSBezierPath(rect: box.insetBy(dx: 1, dy: 1))
             ring.lineWidth = 2
             ring.stroke()
@@ -232,6 +232,7 @@ final class TableGridView: NSView, NSTextFieldDelegate, NSViewToolTipOwner {
 
         let field = TableCellField(string: table[cell.row, cell.column])
         field.delegate = self
+        field.setWrapping(info.layout.wrapsColumn(cell.column))
         let baseFont = textView.baseFont
         field.font = cell.row == 0
             ? (PlatformFont.md(descriptor: baseFont.fontDescriptor, traits: .bold, size: baseFont.pointSize) ?? baseFont)
@@ -257,6 +258,19 @@ final class TableGridView: NSView, NSTextFieldDelegate, NSViewToolTipOwner {
     private func positionField(for cell: (row: Int, column: Int)) {
         guard let field else { return }
         // NSTextField insets its text ~2pt; widen so field text lines up with the rendered text.
+        let content = info.layout.contentRect(row: cell.row, column: cell.column)
+        if info.layout.wrapsColumn(cell.column) {
+            // Wrapped columns edit inside their cell width and grow downward.
+            let text = field.stringValue.isEmpty ? " " : field.stringValue
+            let measured = NSAttributedString(string: text, attributes: [.font: field.font as Any]).boundingRect(
+                with: CGSize(width: content.width, height: .greatestFiniteMagnitude),
+                options: [.usesLineFragmentOrigin, .usesFontLeading], context: nil
+            )
+            var frame = content.insetBy(dx: -2, dy: 0)
+            frame.size.height = max(content.height, ceil(measured.height) + 4)
+            field.frame = frame
+            return
+        }
         let textWidth = (field.stringValue as NSString).size(withAttributes: [.font: field.font as Any]).width + 8
         field.frame = info.layout.editorFrame(
             row: cell.row, column: cell.column, textWidth: textWidth,
@@ -388,7 +402,7 @@ final class TableGridView: NSView, NSTextFieldDelegate, NSViewToolTipOwner {
     }
 }
 
-/// Single-line, borderless cell editor.
+/// Borderless cell editor; single-line by default, wrapping in fitted columns.
 final class TableCellField: NSTextField {
     convenience init(string: String) {
         self.init(frame: .zero)
@@ -397,10 +411,16 @@ final class TableCellField: NSTextField {
         isBezeled = false
         drawsBackground = true
         focusRingType = .none
-        lineBreakMode = .byClipping
-        usesSingleLineMode = true
-        cell?.wraps = false
-        cell?.isScrollable = true
+        setWrapping(false)
+    }
+
+    func setWrapping(_ wraps: Bool) {
+        usesSingleLineMode = !wraps
+        lineBreakMode = wraps ? .byWordWrapping : .byClipping
+        maximumNumberOfLines = wraps ? 0 : 1
+        cell?.wraps = wraps
+        cell?.isScrollable = !wraps
+        cell?.truncatesLastVisibleLine = false
     }
 }
 

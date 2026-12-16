@@ -115,6 +115,8 @@ struct TableWidthsTests {
         #expect(fitted.columnWidth(0) > fitted.columnWidth(1))
         #expect(fitted.rowHeight(1) > natural.rowHeight(1))
         #expect(fitted.rowHeight(2) == natural.rowHeight(2))
+        #expect(fitted.wrappingColumns == [true, false])
+        #expect(natural.wrappingColumns == [false, false])
     }
 
     @Test func narrowAutoTableKeepsItsNaturalWidth() {
@@ -134,6 +136,8 @@ struct TableWidthsTests {
         #expect(fitted.tableRect.maxX <= 400 + 1)
         #expect(abs(fitted.columnWidth(1) - 90) <= 1)
         #expect(fitted.rowHeight(1) > natural.rowHeight(1))
+        #expect(fitted.wrappingColumns[1])
+        #expect(!fitted.wrappingColumns[0] || fitted.columnWidth(0) < natural.columnWidth(0))
     }
 
     @Test func gutterSurroundsTheTable() {

@@ -33,6 +33,9 @@ struct TableGridLayout {
     /// Height of one line of cell text; rows are at least one line tall and
     /// grow when a fixed-width or width-fitted column wraps a cell.
     let lineHeight: CGFloat
+    /// One entry per column: true when the column wraps its text (fixed
+    /// widths and auto columns shrunk to fit the available width).
+    let wrappingColumns: [Bool]
     /// The table itself (borders included), inside the marker gutters.
     let tableRect: CGRect
     /// The whole drawing area: table plus gutters.
@@ -100,6 +103,8 @@ struct TableGridLayout {
                 }
             }
         }
+
+        wrappingColumns = constrained
 
         // Row heights: one line, or more where a constrained column wraps.
         var rowHeights: [CGFloat] = []
@@ -205,6 +210,11 @@ struct TableGridLayout {
 
     /// Width of column `column`'s box, its right border included.
     func columnWidth(_ column: Int) -> CGFloat { columnLeft[column + 1] - columnLeft[column] }
+
+    /// Whether column `column` wraps its cell text.
+    func wrapsColumn(_ column: Int) -> Bool {
+        column >= 0 && column < wrappingColumns.count && wrappingColumns[column]
+    }
 
     /// The inner column border (1…columnCount, last = right edge) within
     /// `tolerance` of `x`, for resizing; only over the table's rows.
