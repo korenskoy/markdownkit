@@ -106,9 +106,10 @@ struct TableGridLayout {
         for row in cells {
             var height = lineHeight
             for (i, cell) in row.enumerated() where i < columnCount && constrained[i] && cell.length > 0 {
+                // Match renderTable's drawing options so the last line never clips.
                 let wrapped = Self.wrapping(cell).boundingRect(
                     with: CGSize(width: contentWidths[i], height: .greatestFiniteMagnitude),
-                    options: [.usesLineFragmentOrigin, .usesFontLeading], context: nil
+                    options: [.usesLineFragmentOrigin], context: nil
                 )
                 height = max(height, ceil(wrapped.height))
             }
